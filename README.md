@@ -1,87 +1,156 @@
-# News Automation Backend — Setup Guide
+ # Khabr News — Backend API
 
-## Ye system kya karta hai
+Backend server for **Khabr News**, a news platform. Built with Node.js, Express, and PostgreSQL (Supabase).
 
-Har ghanta (cron job) ye check karta hai:
-1. Aaj kitne articles publish ho chuke hain (max 3-4/day limit)
-2. Agar limit baqi hai → RSS feeds se latest news fetch karta hai (Dawn, Geo, BBC, Al Jazeera, ESPN, etc.)
-3. Trending topics nikalta hai (jo story multiple sources cover kar rahe hon, wo "trending" maani jati hai)
-4. Top trending stories ko select kar ke Gemini AI se English mein original article likhwata hai
-5. Risk check karta hai (label ke liye) — **har article "pending review" mein jata hai**, kuch bhi auto-publish nahi hota. Admin panel (`/admin`) se approve/edit/reject karein.
+---
 
-## Setup Steps
+## 🧰 Tech Stack
 
-### 1. Database (Neon - free cloud Postgres, koi local install nahi chahiye)
-- **neon.tech** par signup karein
-- Naya project banayein
-- Dashboard se "Connection String" copy karein — kuch is tarah lagegi:
-  `postgresql://user:pass@ep-xxxx.region.aws.neon.tech/news_platform?sslmode=require`
+- **Runtime:** Node.js
+- **Framework:** Express.js
+- **Database:** PostgreSQL (hosted on Supabase)
+- **Authentication:** JWT *(update if different)*
+- **Deployment:** Railway / Render
+- **Frontend (separate repo):** Next.js — deployed on Vercel
 
-### 2. Dependencies install karein
+---
+
+## 📁 Project Structure
+
+```
+khabr-news-backend/
+├── src/
+│   ├── config/          # DB connection, environment setup
+│   ├── controllers/     # Route logic / business logic
+│   ├── middleware/       # Auth, error handling, validation
+│   ├── models/           # Database models / queries
+│   ├── routes/            # API route definitions
+│   └── utils/             # Helper functions
+├── .env.example          # Sample environment variables
+├── .gitignore
+├── package.json
+├── server.js              # App entry point
+└── README.md
+```
+
+*(Adjust structure above to match your actual folders)*
+
+---
+
+## ⚙️ Getting Started
+
+### Prerequisites
+- Node.js (v18 or higher recommended)
+- npm or yarn
+- A Supabase (PostgreSQL) project
+
+### Installation
+
 ```bash
-cd backend
+# Clone the repository
+git clone https://github.com/yourusername/khabr-news-backend.git
+cd khabr-news-backend
+
+# Install dependencies
 npm install
 ```
 
-### 3. Environment variables set karein
-```bash
-cp .env.example .env
-```
-`.env` file edit karein aur ye 2 values daalein:
-- `DATABASE_URL` — Neon se mili connection string
-- `GEMINI_API_KEY` — aistudio.google.com se free key milti hai
+### Environment Variables
 
-### 4. Database tables banayein
-```bash
-npm run setup-db
-```
-Ye command tables bana dega aur 5 default RSS sources (Dawn, Geo, BBC, Al Jazeera, ESPN) bhi add kar dega.
+Create a `.env` file in the root directory based on `.env.example`:
 
-### 5. Pipeline ko ek dafa manually test karein
-```bash
-npm run pipeline
+```env
+PORT=5000
+DATABASE_URL=postgresql://user:password@host:port/dbname
+JWT_SECRET=your_jwt_secret_here
+CORS_ORIGIN=http://localhost:3000
 ```
-Terminal mein dekhein — ye fetch, trending score, AI writing, sab steps live dikhayega.
 
-### 6. Production mein chalayein (continuous service)
+> ⚠️ Never commit your `.env` file. It is excluded via `.gitignore`.
+
+### Running Locally
+
 ```bash
+# Development mode (with auto-reload)
+npm run dev
+
+# Production mode
 npm start
 ```
-Ye har ghanta automatically chalta rahega. Server par PM2 se chalayein taake crash hone par restart ho jaye:
+
+Server will run at: `http://localhost:5000`
+
+---
+
+## 📡 API Endpoints
+
+| Method | Endpoint            | Description               | Auth Required |
+|--------|----------------------|---------------------------|----------------|
+| GET    | `/api/news`          | Get all news articles     | No             |
+| GET    | `/api/news/:id`      | Get single article        | No             |
+| POST   | `/api/news`          | Create a new article      | Yes            |
+| PUT    | `/api/news/:id`      | Update an article         | Yes            |
+| DELETE | `/api/news/:id`      | Delete an article         | Yes            |
+| POST   | `/api/auth/register`  | Register a new user       | No             |
+| POST   | `/api/auth/login`     | Login and get JWT token   | No             |
+
+*(Update this table to match your actual routes)*
+
+---
+
+## 🗄️ Database
+
+This project uses **PostgreSQL** hosted on **Supabase**.
+
+To set up the schema locally or on a new instance:
+
 ```bash
-npm install -g pm2
-pm2 start src/index.js --name news-bot
-pm2 save
-pm2 startup
+psql "your-supabase-connection-string" < schema.sql
 ```
 
-## Apne RSS sources add/change karna
+*(Add migration instructions here if you're using a tool like Prisma, Knex, or Sequelize)*
 
-`sources` table mein direct row add karein (Neon dashboard ke SQL editor se, ya kisi DB client se):
-```sql
-INSERT INTO sources (name, type, url, category)
-VALUES ('Geo Urdu', 'rss', 'https://urdu.geo.tv/rss/1/1', 'pakistan');
-```
+---
 
-Punjab/local news ke liye agar koi specific local outlet ka RSS mil jaye, wahi tarah add kar dein.
+## 🚀 Deployment
 
-## Review queue dekhna
+This backend is deployed on **Railway** (or Render).
 
-Frontend ke admin panel se karein: `http://localhost:3000/admin` — wahan pending articles
-approve/edit/reject ho jate hain, naya article manually bhi likh sakte hain, aur published/rejected
-lists bhi manage hoti hain. (Password `frontend/.env.local` mein `ADMIN_PASSWORD` se set hota hai.)
+1. Push code to GitHub
+2. Connect the repository on Railway/Render
+3. Add environment variables in the dashboard (same as `.env`)
+4. Set start command: `npm start`
+5. Deploy — a live URL will be generated
 
-## Daily limit change karna
+Make sure CORS is configured to allow requests from the deployed frontend (Vercel) domain.
 
-`.env` file mein `MAX_ARTICLES_PER_DAY=4` ko jo number chahiye us se replace kar dein.
+---
 
-## Frontend
+## 🔒 Security Notes
 
-Frontend (`frontend/` folder, Next.js) isi `articles` table se data le kar **Khabar** website
-(English-only) serve karta hai. `cd frontend && npm run dev` se chalayein.
+- All secrets are stored as environment variables, never hardcoded
+- Passwords are hashed before storage *(e.g., using bcrypt)*
+- JWT tokens are used for protected routes
+- CORS is restricted to trusted origins only
 
-## Important Reminders
+---
 
-- **Free tier limits**: RSS feeds unlimited hain. Gemini API ka free tier bhi generous hai is volume (8 calls/day) ke liye, lekin agar bohot zyada use karein to Google AI Studio dashboard mein apni usage check karte rahein.
-- **Pending review articles ko regularly check karte rahein**, warna wo publish hi nahi hongay aur traffic miss hoga.
-- **Copyright safety**: AI ko prompt mein clearly bola gaya hai ke source ko paraphrase na kare, sirf facts le kar naya likhe. Phir bhi occasionally output check karte rahein.
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch: `git checkout -b feature/your-feature`
+3. Commit your changes: `git commit -m "Add your feature"`
+4. Push to the branch: `git push origin feature/your-feature`
+5. Open a Pull Request
+
+---
+
+## 📄 License
+
+This project is licensed under the MIT License.
+
+---
+
+## 👤 Author
+
+**Khabr News Team**
