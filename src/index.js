@@ -1,6 +1,18 @@
 import cron from 'node-cron';
+import dotenv from 'dotenv';
+dotenv.config();
+
+import app from './app.js';
 import { runDailyPipeline } from './pipeline/run.js';
 
+// --- Start the Express API server ---
+// Railway (and most hosts) assign the port dynamically via process.env.PORT.
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`✅ API server listening on port ${PORT}`);
+});
+
+// --- Start the news automation pipeline ---
 console.log('🚀 News automation service started.');
 console.log('Pipeline will check for trending news every hour (auto-publish caps at MAX_ARTICLES_PER_DAY).');
 

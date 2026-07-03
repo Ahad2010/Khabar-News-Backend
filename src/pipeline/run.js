@@ -80,6 +80,13 @@ async function saveArticle({ rawNewsId, generated, category, riskLevel }) {
   return rows[0].id;
 }
 
+// NOTE: this function used to call `await pool.end()` at the end of every
+// run. That closes the shared database connection pool permanently — fine
+// for a one-off script, but fatal for a long-running service. Once the pool
+// closed, the *next* cron run (and the Express API, which shares this same
+// pool) would fail with "Cannot use a pool after calling end on it."
+// The pool is now left open; it's created once in db/pool.js and reused
+// for the lifetime of the process.
 export async function runDailyPipeline() {
   console.log(`\n=== Pipeline run started: ${new Date().toISOString()} ===`);
 
@@ -88,7 +95,6 @@ export async function runDailyPipeline() {
 
   if (slotsRemaining <= 0) {
     console.log(`Daily generation limit of ${MAX_PER_DAY} articles already reached. Skipping run.`);
-    await pool.end();
     return;
   }
 
@@ -105,7 +111,6 @@ export async function runDailyPipeline() {
 
   if (candidates.length === 0) {
     console.log('No trending candidates found this run.');
-    await pool.end();
     return;
   }
 
@@ -141,14 +146,18 @@ export async function runDailyPipeline() {
   }
 
   console.log('\n=== Pipeline run complete. Check the admin panel to review and publish. ===');
-  await pool.end();
 }
 
 import { pathToFileURL } from 'url';
 
+// When run directly (node src/pipeline/run.js), it's a one-off script —
+// close the pool afterwards so the process can exit cleanly.
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  runDailyPipeline().catch((err) => {
-    console.error('Pipeline crashed:', err);
-    process.exit(1);
-  });
+  runDailyPipeline()
+    .then(() => pool.end())
+    .catch((err) => {
+      console.error('Pipeline crashed:', err);
+      pool.end();
+      process.exit(1);
+    });
 }
